@@ -1,1 +1,3 @@
 # 仅 x86_64 构建的 AUR pkgbase（每行一个，支持 # 注释）
+microsoft-edge-stable-bin
+bibata-cursor-theme-bin

@@ -30,6 +30,7 @@ class CheckerTests(unittest.TestCase):
             any_mode="copy",
             trash_grace_days=7,
             public_url="https://pacman.ltd/archlinux",
+            github_repo="clansty/pacman.ltd",
             key_id="",
             sign_packages=True,
             sign_database=True,
@@ -128,6 +129,8 @@ class CheckerTests(unittest.TestCase):
                 pairs,
                 {
                     ("foo", "x86_64", "aur"),
+                    ("ood-pkg", "x86_64", "aur"),
+                    ("ood-pkg", "aarch64", "aur"),
                     ("x86-only", "x86_64", "aur"),
                 },
             )

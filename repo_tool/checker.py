@@ -225,9 +225,8 @@ def compute_build_matrix(
             info = aur_info.get(pkgbase)
             if info is None:
                 continue
-            if info.get("OutOfDate") is not None and not force:
-                warnings.append(f"跳过 OutOfDate AUR 包: {pkgbase}")
-                continue
+            if info.get("OutOfDate") is not None:
+                warnings.append(f"AUR 包已标记 OutOfDate（仍按版本比较构建）: {pkgbase}")
             upstream_ver = str(info["Version"])
 
         for arch in sorted(targets[pkgbase]):

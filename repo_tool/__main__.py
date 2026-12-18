@@ -76,7 +76,13 @@ def _cmd_add_pkg(args: argparse.Namespace) -> int:
     rclone_cfg = Path(args.rclone_config) if args.rclone_config else None
     rclone = RcloneClient(config_path=rclone_cfg, dry_run=args.dry_run)
     paths = [Path(p) for p in args.packages]
-    uploaded = add_pkg(cfg, rclone, paths, trigger_workflow=not args.no_trigger)
+    uploaded = add_pkg(
+        cfg,
+        rclone,
+        paths,
+        trigger_workflow=not args.no_trigger,
+        wait=args.wait,
+    )
     for item in uploaded:
         print(f"已投递: {item}")
     return 0
@@ -139,6 +145,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_add = sub.add_parser("add-pkg", help="本地将构建好的包投递到 _incoming/ 队列")
     p_add.add_argument("packages", nargs="+", help="要投递的 .pkg.tar.* 文件路径")
     p_add.add_argument("-n", "--no-trigger", action="store_true", help="仅上传到 _incoming/，不触发 publish.yml")
+    p_add.add_argument("-w", "--wait", action="store_true", help="触发 publish.yml 后等待其运行完成")
     p_add.add_argument("--rclone-config", default="", help="指定 rclone.conf 路径")
     p_add.add_argument("--dry-run", action="store_true", help="只校验并打印投递动作")
     p_add.set_defaults(func=_cmd_add_pkg)

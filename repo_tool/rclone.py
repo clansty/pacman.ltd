@@ -92,8 +92,8 @@ class RcloneClient:
 
         args = ["copyto", str(local_path), remote_path]
         if cache_control:
-            # 使用 --metadata-set 设置 S3/R2 标准 CacheControl 字段，避免直接注入头引发签名差异
-            args.extend(["--metadata-set", f"cache-control={cache_control}"])
+            # 必须同时开启 --metadata，否则 rclone 会忽略 --metadata-set
+            args.extend(["--metadata", "--metadata-set", f"cache-control={cache_control}"])
         self._run(args)
 
     def server_copy(
@@ -109,7 +109,7 @@ class RcloneClient:
 
         args = ["copyto", src_remote, dst_remote]
         if cache_control:
-            args.extend(["--metadata-set", f"cache-control={cache_control}"])
+            args.extend(["--metadata", "--metadata-set", f"cache-control={cache_control}"])
         self._run(args)
 
     def moveto(self, src_remote: str, dst_remote: str) -> None:

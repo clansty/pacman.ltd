@@ -2,10 +2,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+import json
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 
 from .build_info import generate_build_info, write_build_info_gz
 from .checker import load_pkg_targets
@@ -298,6 +300,7 @@ def add_pkg(
     rclone: RcloneClient,
     pkg_paths: list[Path],
     trigger_workflow: bool = True,
+    wait: bool = False,
 ) -> list[str]:
     """本地把 makepkg 产物投递到 _incoming/，不直接修改 DB。"""
     if not pkg_paths:
@@ -319,7 +322,29 @@ def add_pkg(
         uploaded.append(dst)
 
     if trigger_workflow and not rclone.dry_run:
-        subprocess.run(["gh", "workflow", "run", "publish.yml"], check=True)
+        subprocess.run(
+            ["gh", "workflow", "run", "publish.yml", "--repo", cfg.github_repo],
+            check=True,
+        )
+        if wait:
+            time.sleep(3)
+            out = subprocess.check_output(
+                [
+                    "gh", "run", "list",
+                    "--repo", cfg.github_repo,
+                    "--workflow", "publish.yml",
+                    "--limit", "1",
+                    "--json", "databaseId",
+                ],
+                text=True,
+            )
+            runs = json.loads(out)
+            if runs:
+                run_id = str(runs[0]["databaseId"])
+                subprocess.run(
+                    ["gh", "run", "watch", run_id, "--repo", cfg.github_repo, "--exit-status"],
+                    check=True,
+                )
     return uploaded
 
 

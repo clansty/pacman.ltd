@@ -6,6 +6,7 @@ arches = ["x86_64", "aarch64"]
 any_mode = "copy"
 trash_grace_days = 7
 public_url = "https://pacman.ltd/archlinux"
+github_repo = "clansty/pacman.ltd"
 
 [sign]
 key_id = "766337FBC73CF5D81EDB774EB7037C07DEE2B06E"

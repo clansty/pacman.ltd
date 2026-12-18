@@ -17,6 +17,7 @@ class RepoConfig:
     any_mode: str
     trash_grace_days: int
     public_url: str
+    github_repo: str
     key_id: str
     sign_packages: bool
     sign_database: bool
@@ -61,6 +62,7 @@ def load_config(config_path: Path | None = None) -> RepoConfig:
     root = os.environ.get("REPO_ROOT", repo["root"]).strip("/")
     name = os.environ.get("REPO_NAME", repo["name"])
     public_url = os.environ.get("REPO_PUBLIC_URL", repo["public_url"]).rstrip("/")
+    github_repo = os.environ.get("REPO_GITHUB_REPO", repo.get("github_repo", "clansty/pacman.ltd"))
     key_id = os.environ.get("GPG_KEY_ID", sign.get("key_id", ""))
     grace_days_env = os.environ.get("REPO_TRASH_GRACE_DAYS")
     trash_grace_days = int(grace_days_env) if grace_days_env is not None else int(repo["trash_grace_days"])
@@ -73,6 +75,7 @@ def load_config(config_path: Path | None = None) -> RepoConfig:
         any_mode=repo.get("any_mode", "copy"),
         trash_grace_days=trash_grace_days,
         public_url=public_url,
+        github_repo=github_repo,
         key_id=key_id,
         sign_packages=bool(sign.get("sign_packages", True)),
         sign_database=bool(sign.get("sign_database", True)),

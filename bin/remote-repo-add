@@ -1,0 +1,16 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+from pathlib import Path
+import sys
+
+# 通过脚本真实路径定位仓库根目录，以便软链至 ~/.local/bin 后仍能在任意工作目录运行
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from repo_tool.__main__ import main
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(["--config", str(REPO_ROOT / "repo.toml"), "add-pkg", *sys.argv[1:]]))

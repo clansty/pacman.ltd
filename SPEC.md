@@ -191,6 +191,7 @@ python3 -m repo_tool publish [--input-dir <dir>] [--dry-run]
 - `pkgs/aur.txt`（双架构）、`pkgs/x86_64.txt`、`pkgs/aarch64.txt` 每行一个 `pkgbase`；`pkgs/local/<pkgbase>/PKGBUILD` 为自研包。
 - **Split package 处理**：读取 DB `desc` 中的 `%BASE%` 字段映射回 `pkgbase`，避免子包名与 `pkgbase` 不一致导致重复构建。
 - **`-git` 包处理**：使用严格 `vercmp(upstream, db_ver) > 0` 判定，避免因 DB 版本高于 AUR PKGBUILD 静态版本号而在每次 cron 重复编译；需要强制重编 `-git` 包时通过 `workflow_dispatch` 指定 `packages` 或 `force: true`。
+- **`OutOfDate` 处理**：AUR `OutOfDate` 非空时仅输出告警，只要版本号高于 DB 依然正常构建。
 - **AUR 拉取限流规避**：构建期优先从官方 GitHub 镜像 `https://github.com/archlinux/aur.git` 按单包分支（`--branch <pkgbase> --single-branch --depth 1`）克隆，失败时 fallback 到 `https://aur.archlinux.org/<pkgbase>.git`。
 
 ---

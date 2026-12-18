@@ -30,6 +30,7 @@ class PublishE2ETests(unittest.TestCase):
             any_mode="copy",
             trash_grace_days=grace_days,
             public_url="https://pacman.ltd/archlinux",
+            github_repo="clansty/pacman.ltd",
             key_id=key_id,
             sign_packages=True,
             sign_database=True,

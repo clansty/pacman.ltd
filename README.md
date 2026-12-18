@@ -36,8 +36,12 @@ Server = https://pacman.ltd/archlinux/$arch
 # 检查待构建矩阵
 python3 -m repo_tool check --allow-missing
 
-# 本地构建并投递包到 _incoming/（可选触发 publish workflow）
-python3 -m repo_tool add-pkg dist/*.pkg.tar.zst
+# 本地构建并投递包到 _incoming/（已软链全局命令 remote-repo-add）
+remote-repo-add dist/*.pkg.tar.zst
+# 投递并等待 CI 发布完成
+remote-repo-add --wait dist/*.pkg.tar.zst
+# 仅上传到 _incoming/，暂不触发 publish.yml
+remote-repo-add -n dist/*.pkg.tar.zst
 
 # 手动执行发布（消费 _incoming/、签名、更新 DB/files、GC）
 python3 -m repo_tool publish
