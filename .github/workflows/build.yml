@@ -64,7 +64,7 @@ jobs:
             install -m 644 config/makepkg-v3.conf /etc/makepkg.conf.d/20-v3.conf
           fi
           if ! grep -q '^\[clansty\]' /etc/pacman.conf; then
-            printf '\n[clansty]\nSigLevel = Optional TrustAll\nServer = https://pacman.ltd/archlinux/$arch\n' >> /etc/pacman.conf
+            printf '\n[clansty]\nSigLevel = Never\nServer = https://pacman.ltd/archlinux/$arch\n' >> /etc/pacman.conf
             pacman -Sy --noconfirm || true
           fi
           if ! id -u builder >/dev/null 2>&1; then
