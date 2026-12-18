@@ -31,44 +31,60 @@ class BuildTarget:
     source: str  # "aur" | "local"
 
 
-def parse_pkg_list_file(path: Path) -> list[str]:
-    """解析单列包列表文本，去重并保留声明顺序。"""
+def parse_pkg_list_entries(path: Path) -> list[tuple[str, set[str]]]:
+    """解析包列表文本，支持 `<pkgbase> [flag...]` 与 `#` 注释，去重并保留声明顺序。"""
     if not path.exists():
         return []
-    seen: set[str] = set()
-    items: list[str] = []
+    index_by_pkg: dict[str, int] = {}
+    entries: list[tuple[str, set[str]]] = []
     for raw_line in path.read_text(encoding="utf-8").splitlines():
         line = raw_line.split("#", 1)[0].strip()
-        if not line or line in seen:
+        if not line:
             continue
-        seen.add(line)
-        items.append(line)
-    return items
+        tokens = line.split()
+        pkg = tokens[0]
+        flags = set(tokens[1:])
+        if pkg in index_by_pkg:
+            entries[index_by_pkg[pkg]][1].update(flags)
+            continue
+        index_by_pkg[pkg] = len(entries)
+        entries.append((pkg, flags))
+    return entries
 
 
-def load_pkg_targets(cfg: RepoConfig) -> tuple[dict[str, set[str]], set[str], set[str]]:
-    """加载所有配置的包与目标架构映射，返回 ({pkgbase: {arch...}}, aur_set, local_set)。"""
+def parse_pkg_list_file(path: Path) -> list[str]:
+    """解析单列包列表文本，去重并保留声明顺序。"""
+    return [pkg for pkg, _ in parse_pkg_list_entries(path)]
+
+
+def load_pkg_entries(
+    cfg: RepoConfig,
+) -> tuple[dict[str, set[str]], set[str], set[str], dict[str, set[str]]]:
+    """加载所有包的目标架构与附加标记（如 fix-arch）。"""
     pkgs_dir = cfg.base_dir / "pkgs"
     targets: dict[str, set[str]] = {}
     aur_set: set[str] = set()
     local_set: set[str] = set()
+    flags_by_pkg: dict[str, set[str]] = {}
 
-    def add_target(pkgbase: str, arch: str, is_local: bool) -> None:
+    def add_target(pkgbase: str, arch: str, is_local: bool, flags: set[str]) -> None:
         if arch not in cfg.arches:
             return
         targets.setdefault(pkgbase, set()).add(arch)
+        if flags:
+            flags_by_pkg.setdefault(pkgbase, set()).update(flags)
         if is_local:
             local_set.add(pkgbase)
         else:
             aur_set.add(pkgbase)
 
-    for pkg in parse_pkg_list_file(pkgs_dir / "aur.txt"):
+    for pkg, flags in parse_pkg_list_entries(pkgs_dir / "aur.txt"):
         for arch in cfg.arches:
-            add_target(pkg, arch, is_local=False)
+            add_target(pkg, arch, is_local=False, flags=flags)
 
     for arch in cfg.arches:
-        for pkg in parse_pkg_list_file(pkgs_dir / f"{arch}.txt"):
-            add_target(pkg, arch, is_local=False)
+        for pkg, flags in parse_pkg_list_entries(pkgs_dir / f"{arch}.txt"):
+            add_target(pkg, arch, is_local=False, flags=flags)
 
     local_dir = pkgs_dir / "local"
     if local_dir.is_dir():
@@ -80,8 +96,14 @@ def load_pkg_targets(cfg: RepoConfig) -> tuple[dict[str, set[str]], set[str], se
                 continue
             arches = _read_local_pkgbuild_arches(pkgbuild, cfg.arches)
             for arch in arches:
-                add_target(entry.name, arch, is_local=True)
+                add_target(entry.name, arch, is_local=True, flags=set())
 
+    return targets, aur_set, local_set, flags_by_pkg
+
+
+def load_pkg_targets(cfg: RepoConfig) -> tuple[dict[str, set[str]], set[str], set[str]]:
+    """加载所有配置的包与目标架构映射，返回 ({pkgbase: {arch...}}, aur_set, local_set)。"""
+    targets, aur_set, local_set, _ = load_pkg_entries(cfg)
     return targets, aur_set, local_set
 
 
@@ -132,7 +154,7 @@ def read_local_pkgbuild_version(pkg_dir: Path) -> str:
 
 
 def fetch_aur_info_batch(pkgbases: list[str]) -> dict[str, dict[str, Any]]:
-    """批量调用 AUR RPC v5 info 接口，返回 {pkgbase_or_name: record}。"""
+    """批量调用 AUR RPC v5 info 接口，并对无同名子包的 split pkgbase 补充按 name 搜索回查。"""
     if not pkgbases:
         return {}
 
@@ -147,11 +169,39 @@ def fetch_aur_info_batch(pkgbases: list[str]) -> dict[str, dict[str, Any]]:
             payload = json.loads(resp.read().decode("utf-8"))
         for item in payload.get("results", []):
             base = item.get("PackageBase") or item.get("Name")
+            if base and base not in result:
+                result[base] = item
+            name = item.get("Name")
+            if name and name not in result:
+                result[name] = item
+
+    # 对类似 maplemononl 这类没有同名 pkgname 的 split pkgbase，走 search?by=name 再回查 info
+    unresolved = [name for name in pkgbases if name not in result]
+    subnames_to_fetch: list[str] = []
+    for base_name in unresolved:
+        search_url = f"https://aur.archlinux.org/rpc/v5/search/{urllib.parse.quote(base_name)}?by=name"
+        req = urllib.request.Request(search_url, headers={"User-Agent": "pacman.ltd-checker/1.0"})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        for item in payload.get("results", []):
+            if item.get("PackageBase") == base_name and item.get("Name"):
+                subnames_to_fetch.append(str(item["Name"]))
+                break
+
+    if subnames_to_fetch:
+        query = "&".join(f"arg[]={urllib.parse.quote(name)}" for name in subnames_to_fetch)
+        url = f"{AUR_RPC_INFO_URL}?{query}"
+        req = urllib.request.Request(url, headers={"User-Agent": "pacman.ltd-checker/1.0"})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        for item in payload.get("results", []):
+            base = item.get("PackageBase") or item.get("Name")
             if base:
                 result[base] = item
             name = item.get("Name")
             if name and name not in result:
                 result[name] = item
+
     return result
 
 
@@ -195,7 +245,7 @@ def compute_build_matrix(
     local_version_reader: Callable[[Path], str] = read_local_pkgbuild_version,
 ) -> tuple[list[dict[str, str]], list[str]]:
     """计算需要构建的矩阵条目，同时返回告警列表。"""
-    targets, aur_set, local_set = load_pkg_targets(cfg)
+    targets, aur_set, local_set, flags_by_pkg = load_pkg_entries(cfg)
     if only_packages:
         targets = {k: v for k, v in targets.items() if k in only_packages}
 
@@ -215,21 +265,24 @@ def compute_build_matrix(
         warnings.append(f"忽略未在 AUR 查到的包: {', '.join(missing_aur)}")
 
     matrix: list[dict[str, str]] = []
-    for pkgbase in sorted(targets):
-        is_local = pkgbase in local_set
+    for entry_name in sorted(targets):
+        is_local = entry_name in local_set
         source = "local" if is_local else "aur"
+        flags = flags_by_pkg.get(entry_name, set())
 
         if is_local:
+            pkgbase = entry_name
             upstream_ver = local_version_reader(cfg.base_dir / "pkgs" / "local" / pkgbase)
         else:
-            info = aur_info.get(pkgbase)
+            info = aur_info.get(entry_name)
             if info is None:
                 continue
+            pkgbase = str(info.get("PackageBase") or entry_name)
             if info.get("OutOfDate") is not None:
                 warnings.append(f"AUR 包已标记 OutOfDate（仍按版本比较构建）: {pkgbase}")
             upstream_ver = str(info["Version"])
 
-        for arch in sorted(targets[pkgbase]):
+        for arch in sorted(targets[entry_name]):
             current_ver = db_versions_by_arch.get(arch, {}).get(pkgbase)
             should_build = force or current_ver is None or vercmp(upstream_ver, current_ver) > 0
             if not should_build:
@@ -242,9 +295,117 @@ def compute_build_matrix(
                     "pkgbase": pkgbase,
                     "arch": arch,
                     "source": source,
+                    "fix_arch": "true" if "fix-arch" in flags else "false",
                     "runner": RUNNER_BY_ARCH.get(arch, "ubuntu-latest"),
                     "container": container,
                 }
             )
 
     return matrix, warnings
+
+
+def _strip_dep_version(dep: str) -> str:
+    return re.split(r"[=<>]", dep, maxsplit=1)[0].strip()
+
+
+def _load_official_packages() -> set[str]:
+    """从本机 pacman 数据库读取官方源（core/extra/multilib）所有包名与 Provides。"""
+    official: set[str] = set()
+    env = {"LC_ALL": "C", "PATH": "/usr/local/sbin:/usr/local/bin:/usr/bin:/bin"}
+    for repo in ("core", "extra", "multilib"):
+        proc = subprocess.run(["pacman", "-Slq", repo], capture_output=True, text=True, env=env)
+        if proc.returncode == 0:
+            official.update(line.strip() for line in proc.stdout.splitlines() if line.strip())
+
+    proc = subprocess.run(["pacman", "-Si"], capture_output=True, text=True, env=env)
+    in_official = False
+    for line in proc.stdout.splitlines():
+        if line.startswith("Repository"):
+            repo_name = line.split(":", 1)[1].strip()
+            in_official = repo_name in ("core", "extra", "multilib")
+        elif in_official and line.startswith("Provides"):
+            vals = line.split(":", 1)[1].strip()
+            if vals != "None":
+                for item in vals.split():
+                    official.add(_strip_dep_version(item))
+    return official
+
+
+def check_aur_dependencies(
+    cfg: RepoConfig,
+    official_pkgs: set[str] | None = None,
+    aur_fetcher: Callable[[list[str]], dict[str, dict[str, Any]]] = fetch_aur_info_batch,
+) -> dict[str, Any]:
+    """检查当前仓库 AUR 列表是否闭环，缺失依赖优先推荐 -bin 变体。"""
+    if official_pkgs is None:
+        official_pkgs = _load_official_packages()
+
+    targets, aur_set, local_set, _ = load_pkg_entries(cfg)
+    aur_names = sorted(aur_set)
+    aur_info = aur_fetcher(aur_names) if aur_names else {}
+
+    covered = set(official_pkgs) | set(targets.keys()) | local_set
+    # 兼容 split package：将列表内 AUR 包自身的 Name / Provides 也纳入已覆盖集合
+    for name in aur_names:
+        rec = aur_info.get(name)
+        if not rec:
+            continue
+        if rec.get("Name"):
+            covered.add(str(rec["Name"]))
+        if rec.get("PackageBase"):
+            covered.add(str(rec["PackageBase"]))
+        for prov in rec.get("Provides") or ():
+            covered.add(_strip_dep_version(str(prov)))
+
+    required_by: dict[str, set[str]] = {}
+    for name in aur_names:
+        rec = aur_info.get(name)
+        if not rec:
+            continue
+        deps = list(rec.get("Depends") or ()) + list(rec.get("MakeDepends") or ())
+        for raw_dep in deps:
+            dep = _strip_dep_version(str(raw_dep))
+            if not dep or dep in covered:
+                continue
+            required_by.setdefault(dep, set()).add(name)
+
+    if not required_by:
+        return {"missing": [], "not_found": []}
+
+    probe_names: list[str] = []
+    for dep in sorted(required_by):
+        probe_names.append(dep)
+        if not dep.endswith("-bin"):
+            probe_names.append(f"{dep}-bin")
+
+    probe_info = aur_fetcher(probe_names)
+    missing: list[dict[str, Any]] = []
+    not_found: list[dict[str, Any]] = []
+
+    for dep in sorted(required_by):
+        bin_name = f"{dep}-bin"
+        bin_rec = probe_info.get(bin_name) if not dep.endswith("-bin") else None
+        raw_rec = probe_info.get(dep)
+
+        chosen = None
+        if bin_rec is not None:
+            bin_provides = {_strip_dep_version(str(p)) for p in (bin_rec.get("Provides") or ())}
+            if dep in bin_provides or bin_rec.get("Name") == bin_name:
+                chosen = bin_rec
+        if chosen is None:
+            chosen = raw_rec
+
+        if chosen is None:
+            not_found.append({"dep": dep, "required_by": sorted(required_by[dep])})
+            continue
+
+        missing.append(
+            {
+                "dep": dep,
+                "recommended": str(chosen.get("PackageBase") or chosen["Name"]),
+                "pkg_name": str(chosen["Name"]),
+                "required_by": sorted(required_by[dep]),
+            }
+        )
+
+    return {"missing": missing, "not_found": not_found}

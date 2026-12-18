@@ -7,7 +7,12 @@ from pathlib import Path
 import sys
 
 from .build_info import generate_build_info, write_build_info_gz
-from .checker import compute_build_matrix, fetch_public_db_packages, load_pkg_targets
+from .checker import (
+    check_aur_dependencies,
+    compute_build_matrix,
+    fetch_public_db_packages,
+    load_pkg_targets,
+)
 from .config import load_config
 from .pkginfo import parse_db_tar
 from .publisher import add_pkg, publish, reconcile
@@ -124,6 +129,26 @@ def _cmd_build_info(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_check_deps(args: argparse.Namespace) -> int:
+    cfg = load_config(args.config)
+    report = check_aur_dependencies(cfg)
+    missing = report["missing"]
+    not_found = report["not_found"]
+
+    if not missing and not not_found:
+        print("AUR 依赖闭环检查通过：无缺失传递依赖。")
+        return 0
+
+    for item in missing:
+        req_by = ", ".join(item["required_by"])
+        print(f"缺失依赖 {item['dep']} (被 {req_by} 需要) -> 推荐添加: {item['recommended']}")
+    for item in not_found:
+        req_by = ", ".join(item["required_by"])
+        print(f"未在官方源及 AUR 找到依赖 {item['dep']} (被 {req_by} 需要)")
+
+    return 0 if args.no_fail else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="repo_tool", description="pacman.ltd 仓库管理工具")
     parser.add_argument("--config", type=Path, default=None, help="指定 repo.toml 路径")
@@ -160,6 +185,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_bi.add_argument("--db-dir", default="", help="本地按 <arch>/<name>.db 存放的目录（默认从线上拉取）")
     p_bi.add_argument("--output", default="build-info.json.gz", help="输出文件路径")
     p_bi.set_defaults(func=_cmd_build_info)
+
+    p_deps = sub.add_parser("check-deps", help="检查包列表的 AUR 传递依赖闭环并推荐 -bin 包")
+    p_deps.add_argument("--no-fail", action="store_true", help="发现缺失依赖时仍以 0 退出")
+    p_deps.set_defaults(func=_cmd_check_deps)
 
     return parser
 

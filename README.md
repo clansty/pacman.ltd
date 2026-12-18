@@ -29,12 +29,16 @@ Server = https://pacman.ltd/archlinux/$arch
 - `pkgs/x86_64.txt`：仅 `x86_64` 构建的 AUR `pkgbase`
 - `pkgs/aarch64.txt`：仅 `aarch64` 构建的 AUR `pkgbase`
 - `pkgs/local/<pkgbase>/PKGBUILD`：自研包源码目录
+- 支持行内标记 `fix-arch`（如 `pacseek fix-arch`），用于在构建期修正将编译产物错误标为 `arch=('any')` 的上游 PKGBUILD
 
 ## 本地命令速查
 
 ```bash
 # 检查待构建矩阵
 python3 -m repo_tool check --allow-missing
+
+# 检查 AUR 传递依赖闭环（优先推荐 -bin 变体）
+python3 -m repo_tool check-deps
 
 # 本地构建并投递包到 _incoming/（已软链全局命令 remote-repo-add）
 remote-repo-add dist/*.pkg.tar.zst

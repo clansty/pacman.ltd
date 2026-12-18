@@ -57,6 +57,9 @@ jobs:
 
       - name: 准备构建环境与 makepkg 配置
         run: |
+          if [ "${{ matrix.arch }}" = "x86_64" ] && ! grep -q '^\[multilib\]' /etc/pacman.conf; then
+            printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> /etc/pacman.conf
+          fi
           pacman -Syu --noconfirm --needed base-devel git sudo zstd
           install -d /etc/makepkg.conf.d
           install -m 644 config/makepkg-common.conf /etc/makepkg.conf.d/10-common.conf
@@ -76,6 +79,8 @@ jobs:
         env:
           PKGBASE: ${{ matrix.pkgbase }}
           SOURCE_TYPE: ${{ matrix.source }}
+          TARGET_ARCH: ${{ matrix.arch }}
+          FIX_ARCH: ${{ matrix.fix_arch }}
         run: |
           mkdir -p /tmp/build-work dist
           if [ "$SOURCE_TYPE" = "local" ]; then
@@ -85,9 +90,24 @@ jobs:
               git clone --depth 1 "https://aur.archlinux.org/${PKGBASE}.git" /tmp/build-work
             fi
           fi
+          if [ "$FIX_ARCH" = "true" ]; then
+            # 修复部分上游 PKGBUILD 将二进制包错误标为 arch=('any') 的问题
+            printf "\narch=('%s')\n" "$TARGET_ARCH" >> /tmp/build-work/PKGBUILD
+          fi
           chown -R builder:builder /tmp/build-work dist
           DIST_DIR="$PWD/dist"
-          sudo -u builder -H bash -c "cd /tmp/build-work && PKGDEST='$DIST_DIR' makepkg -s --noconfirm"
+          sudo -u builder -H bash -c '
+            set -e
+            cd /tmp/build-work
+            mapfile -t PGP_KEYS < <(bash -c "source ./PKGBUILD >/dev/null 2>&1; printf \"%s\n\" \"\${validpgpkeys[@]}\"")
+            for k in "${PGP_KEYS[@]}"; do
+              [ -n "$k" ] || continue
+              gpg --batch --keyserver hkps://keyserver.ubuntu.com --recv-keys "$k" \
+                || gpg --batch --keyserver hkps://keys.openpgp.org --recv-keys "$k" \
+                || true
+            done
+            PKGDEST="'"$DIST_DIR"'" makepkg -s --noconfirm
+          '
 
       - name: 上传构建产物
         uses: actions/upload-artifact@v4

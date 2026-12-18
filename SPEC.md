@@ -188,7 +188,8 @@ python3 -m repo_tool publish [--input-dir <dir>] [--dry-run]
 
 ## 10. AUR 版本检测与限流规避
 
-- `pkgs/aur.txt`（双架构）、`pkgs/x86_64.txt`、`pkgs/aarch64.txt` 每行一个 `pkgbase`；`pkgs/local/<pkgbase>/PKGBUILD` 为自研包。
+- `pkgs/aur.txt`（双架构）、`pkgs/x86_64.txt`、`pkgs/aarch64.txt` 每行一个 `pkgbase`（支持可选 `fix-arch` 标记，用于在构建期覆写错误标为 `arch=('any')` 的包）；`pkgs/local/<pkgbase>/PKGBUILD` 为自研包。
+- **AUR 依赖闭环**：不依赖构建期自动编译未知 AUR 依赖，而是通过 `repo_tool check-deps` 扫描非官方传递依赖（优先推荐 `-bin` 变体）并一并纳入仓库列表。
 - **Split package 处理**：读取 DB `desc` 中的 `%BASE%` 字段映射回 `pkgbase`，避免子包名与 `pkgbase` 不一致导致重复构建。
 - **`-git` 包处理**：使用严格 `vercmp(upstream, db_ver) > 0` 判定，避免因 DB 版本高于 AUR PKGBUILD 静态版本号而在每次 cron 重复编译；需要强制重编 `-git` 包时通过 `workflow_dispatch` 指定 `packages` 或 `force: true`。
 - **`OutOfDate` 处理**：AUR `OutOfDate` 非空时仅输出告警，只要版本号高于 DB 依然正常构建。

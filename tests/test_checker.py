@@ -4,7 +4,12 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from repo_tool.checker import compute_build_matrix, parse_pkg_list_file
+from repo_tool.checker import (
+    check_aur_dependencies,
+    compute_build_matrix,
+    parse_pkg_list_entries,
+    parse_pkg_list_file,
+)
 from repo_tool.config import RepoConfig
 from repo_tool.pkginfo import DbPackage
 
@@ -42,8 +47,65 @@ class CheckerTests(unittest.TestCase):
     def test_parse_pkg_list_dedup_and_comments(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             p = Path(tmp) / "aur.txt"
-            p.write_text("# comment\nalpha\n\nbeta # inline\nalpha\n", encoding="utf-8")
+            p.write_text("# comment\nalpha\n\nbeta fix-arch # inline\nalpha\n", encoding="utf-8")
             self.assertEqual(parse_pkg_list_file(p), ["alpha", "beta"])
+            self.assertEqual(
+                parse_pkg_list_entries(p),
+                [("alpha", set()), ("beta", {"fix-arch"})],
+            )
+
+    def test_fix_arch_and_check_aur_dependencies(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = self._make_workspace(Path(tmp))
+            (cfg.base_dir / "pkgs" / "aur.txt").write_text("pacseek fix-arch\ndiscord-electron-openasar\n", encoding="utf-8")
+            (cfg.base_dir / "pkgs" / "x86_64.txt").write_text("", encoding="utf-8")
+
+            aur_mock = {
+                "pacseek": {
+                    "Name": "pacseek",
+                    "PackageBase": "pacseek",
+                    "Version": "1.8.7-1",
+                    "OutOfDate": None,
+                    "Depends": ["glibc"],
+                    "MakeDepends": ["go"],
+                },
+                "discord-electron-openasar": {
+                    "Name": "discord-electron-openasar",
+                    "PackageBase": "discord-electron-openasar",
+                    "Version": "0.0.124-1",
+                    "OutOfDate": None,
+                    "Depends": ["electron37", "libxss"],
+                },
+                "electron37": {
+                    "Name": "electron37",
+                    "PackageBase": "electron37",
+                    "Version": "37.10.3-1",
+                },
+                "electron37-bin": {
+                    "Name": "electron37-bin",
+                    "PackageBase": "electron37-bin",
+                    "Version": "37.10.3-1",
+                    "Provides": ["electron37=37.10.3"],
+                },
+            }
+            matrix, _ = compute_build_matrix(
+                cfg,
+                aur_fetcher=lambda names: {k: aur_mock[k] for k in names if k in aur_mock},
+                db_fetcher=lambda _cfg, _arch: [],
+            )
+            pacseek_rows = [r for r in matrix if r["pkgbase"] == "pacseek"]
+            self.assertEqual(len(pacseek_rows), 2)
+            self.assertTrue(all(r["fix_arch"] == "true" for r in pacseek_rows))
+
+            report = check_aur_dependencies(
+                cfg,
+                official_pkgs={"glibc", "go", "libxss"},
+                aur_fetcher=lambda names: {k: aur_mock[k] for k in names if k in aur_mock},
+            )
+            self.assertEqual(report["not_found"], [])
+            self.assertEqual(len(report["missing"]), 1)
+            self.assertEqual(report["missing"][0]["dep"], "electron37")
+            self.assertEqual(report["missing"][0]["recommended"], "electron37-bin")
 
     def test_compute_matrix_split_git_and_out_of_date(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
