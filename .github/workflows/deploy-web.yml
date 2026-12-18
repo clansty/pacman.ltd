@@ -1,0 +1,42 @@
+name: Deploy Web
+
+on:
+  push:
+    paths:
+      - "web/**"
+      - "pkgs/local/clansty-keyring/clansty.gpg"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 rclone
+        run: pacman -Sy --noconfirm --needed rclone
+
+      - name: 上传前端与公钥至 R2
+        env:
+          RCLONE_CONFIG_RAW: ${{ secrets.RCLONE_CONFIG }}
+        run: |
+          umask 077
+          RCLONE_CFG=$(mktemp)
+          trap 'rm -f "$RCLONE_CFG"' EXIT
+          printf '%s\n' "$RCLONE_CONFIG_RAW" > "$RCLONE_CFG"
+
+          # 使用逐文件 copyto（切勿 sync），避免清理 R2 中已发布的软件包目录
+          rclone --config "$RCLONE_CFG" copyto web/index.html r2:clansty-repo/index.html \
+            --metadata --metadata-set "cache-control=public, max-age=300"
+          rclone --config "$RCLONE_CFG" copyto web/style.css r2:clansty-repo/style.css \
+            --metadata --metadata-set "cache-control=public, max-age=300"
+          rclone --config "$RCLONE_CFG" copyto web/app.js r2:clansty-repo/app.js \
+            --metadata --metadata-set "cache-control=public, max-age=300"
+          rclone --config "$RCLONE_CFG" copyto pkgs/local/clansty-keyring/clansty.gpg r2:clansty-repo/clansty.gpg \
+            --metadata --metadata-set "cache-control=public, max-age=86400"

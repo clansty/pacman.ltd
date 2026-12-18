@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/webp" href="https://cdn.lwqwq.com/pic/960805_zLxX4Pro.webp" />
+    <meta name="theme-color" content="#EDF8F6" />
+    <title>凌莞的 Arch Linux 源</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div id="container" class="container">
+      <main class="home">
+        <header class="page-header">
+          <h1>
+            <a href="https://clansty.com" target="_blank" rel="noopener noreferrer" id="brand-link" class="brand-link">凌莞</a><span data-i18n="titleSuffix">的 Arch Linux 源</span>
+          </h1>
+          <div class="lang-switch" role="group" aria-label="Language switch">
+            <button type="button" class="lang-btn" data-lang="zh">中文</button>
+            <button type="button" class="lang-btn" data-lang="en">EN</button>
+          </div>
+        </header>
+
+        <p class="intro" id="intro-text"></p>
+
+        <section class="guide-section">
+          <p class="step-label" data-i18n="stepKeyLabel">1. 导入并信任签名密钥</p>
+          <div class="codeblock">
+            <button type="button" class="copy-btn" data-copy-target="key">
+              <span class="copy-icon" aria-hidden="true">❐</span>
+              <span class="copy-label" data-i18n="copy">复制</span>
+            </button>
+            <pre><code><span class="cmd">curl</span> -fsSL https://pacman.ltd/clansty.gpg | <span class="cmd">sudo</span> pacman-key --add -
+<span class="cmd">sudo</span> pacman-key --lsign-key <span class="var">FA898739089F6E0176BCDB8C7B4C66B707208BD7</span></code></pre>
+          </div>
+
+          <p class="step-label" data-i18n="stepConfLabel">2. 添加到 /etc/pacman.conf</p>
+          <div class="codeblock">
+            <button type="button" class="copy-btn" data-copy-target="conf">
+              <span class="copy-icon" aria-hidden="true">❐</span>
+              <span class="copy-label" data-i18n="copy">复制</span>
+            </button>
+            <pre><code><span class="section">[clansty]</span>
+<span class="attr">SigLevel</span> = Required DatabaseOptional
+<span class="attr">Server</span> = https://pacman.ltd/archlinux/<span class="var">$arch</span></code></pre>
+          </div>
+        </section>
+
+        <section class="package-section">
+          <div class="meta-bar">
+            <span id="last-updated" class="last-updated"></span>
+          </div>
+
+          <div class="toolbar">
+            <div class="arch-chooser" id="arch-chooser" role="tablist">
+              <div class="arch-shadow" id="arch-shadow"></div>
+              <button type="button" class="arch-tab selected" data-arch="x86_64" role="tab">
+                x86_64 <span class="arch-count" id="count-x86_64"></span>
+              </button>
+              <button type="button" class="arch-tab" data-arch="aarch64" role="tab">
+                aarch64 <span class="arch-count" id="count-aarch64"></span>
+              </button>
+            </div>
+            <input
+              type="search"
+              id="search-input"
+              class="search-input"
+              placeholder="搜索包名或描述…"
+              autocomplete="off"
+            />
+          </div>
+
+          <div id="status-message" class="status-message" data-i18n="loading">正在加载仓库信息…</div>
+
+          <div class="table-wrap" id="table-wrap" hidden>
+            <table class="pkg-table">
+              <thead>
+                <tr>
+                  <th data-i18n="colName">名称</th>
+                  <th data-i18n="colVersion">版本</th>
+                  <th data-i18n="colBuildTime">构建时间</th>
+                </tr>
+              </thead>
+              <tbody id="pkg-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <aside class="package-detail" id="package-detail" aria-hidden="true">
+        <div class="detail-top">
+          <button type="button" class="close-btn" id="close-detail" aria-label="Close">×</button>
+        </div>
+        <div id="detail-body"></div>
+      </aside>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
