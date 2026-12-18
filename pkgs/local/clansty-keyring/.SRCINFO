@@ -1,0 +1,16 @@
+pkgbase = clansty-keyring
+	pkgdesc = GnuPG keyring for the clansty Arch Linux repository
+	pkgver = 20261218
+	pkgrel = 1
+	url = https://pacman.ltd
+	install = clansty-keyring.install
+	arch = any
+	license = MIT
+	source = clansty.gpg
+	source = clansty-trusted
+	source = clansty-revoked
+	sha256sums = 4cfe128840e0e9f4ecb474b0efb52b3a63a6d514972f2faf3f25add9ff3fd25a
+	sha256sums = 36f39e145f42db286cdf8be832097ea6a81d828f9604bbb2d90c0b57adf1adf5
+	sha256sums = e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+
+pkgname = clansty-keyring

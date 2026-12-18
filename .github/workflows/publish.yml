@@ -1,0 +1,59 @@
+name: Publish
+
+on:
+  workflow_call:
+    inputs:
+      download_artifacts:
+        type: boolean
+        default: false
+      dry_run:
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        type: boolean
+        default: false
+
+concurrency:
+  group: publish-clansty-repo
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装发布依赖
+        run: pacman -Sy --noconfirm --needed python rclone gnupg zstd
+
+      - name: 下载构建产物
+        if: ${{ inputs.download_artifacts }}
+        uses: actions/download-artifact@v4
+        with:
+          pattern: pkg-*
+          path: artifacts
+
+      - name: 执行仓库发布
+        env:
+          RCLONE_CONFIG_RAW: ${{ secrets.RCLONE_CONFIG }}
+          GPG_SIGNING_KEY: ${{ secrets.GPG_SIGNING_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+        run: |
+          umask 077
+          RCLONE_CFG=$(mktemp)
+          trap 'rm -f "$RCLONE_CFG"' EXIT
+          printf '%s\n' "$RCLONE_CONFIG_RAW" > "$RCLONE_CFG"
+
+          ARGS=(--rclone-config "$RCLONE_CFG")
+          if [ -d artifacts ]; then
+            ARGS+=(--input-dir artifacts)
+          fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          python3 -m repo_tool publish "${ARGS[@]}"

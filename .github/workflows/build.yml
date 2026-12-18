@@ -1,0 +1,106 @@
+name: Build
+
+on:
+  schedule:
+    - cron: "0 */8 * * *"
+  push:
+    paths:
+      - "pkgs/**"
+      - "config/**"
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: "逗号分隔的 pkgbase（留空检查全部）"
+        required: false
+        default: ""
+      force:
+        description: "强制构建（用于 -git 包等）"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Publish 阶段启用 dry-run"
+        type: boolean
+        default: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.check.outputs.matrix }}
+      has_builds: ${{ steps.check.outputs.has_builds }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 计算构建矩阵
+        id: check
+        run: |
+          ARGS=(--github-output "$GITHUB_OUTPUT")
+          if [ -n "${{ inputs.packages }}" ]; then
+            ARGS+=(--packages "${{ inputs.packages }}")
+          fi
+          if [ "${{ inputs.force }}" = "true" ]; then
+            ARGS+=(--force)
+          fi
+          python3 -m repo_tool check "${ARGS[@]}"
+
+  build:
+    needs: check
+    if: ${{ needs.check.outputs.has_builds == 'true' }}
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: ${{ matrix.container }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.check.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 准备构建环境与 makepkg 配置
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git sudo zstd
+          install -d /etc/makepkg.conf.d
+          install -m 644 config/makepkg-common.conf /etc/makepkg.conf.d/10-common.conf
+          if [ "${{ matrix.arch }}" = "x86_64" ]; then
+            install -m 644 config/makepkg-v3.conf /etc/makepkg.conf.d/20-v3.conf
+          fi
+          if ! grep -q '^\[clansty\]' /etc/pacman.conf; then
+            printf '\n[clansty]\nSigLevel = Optional TrustAll\nServer = https://pacman.ltd/archlinux/$arch\n' >> /etc/pacman.conf
+            pacman -Sy --noconfirm || true
+          fi
+          if ! id -u builder >/dev/null 2>&1; then
+            useradd -m builder
+          fi
+          echo "builder ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder
+
+      - name: 准备源码并执行 makepkg
+        env:
+          PKGBASE: ${{ matrix.pkgbase }}
+          SOURCE_TYPE: ${{ matrix.source }}
+        run: |
+          mkdir -p /tmp/build-work dist
+          if [ "$SOURCE_TYPE" = "local" ]; then
+            cp -a "pkgs/local/${PKGBASE}/." /tmp/build-work/
+          else
+            if ! git clone --depth 1 --branch "$PKGBASE" --single-branch https://github.com/archlinux/aur.git /tmp/build-work; then
+              git clone --depth 1 "https://aur.archlinux.org/${PKGBASE}.git" /tmp/build-work
+            fi
+          fi
+          chown -R builder:builder /tmp/build-work dist
+          DIST_DIR="$PWD/dist"
+          sudo -u builder -H bash -c "cd /tmp/build-work && PKGDEST='$DIST_DIR' makepkg -s --noconfirm"
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: pkg-${{ matrix.arch }}-${{ matrix.pkgbase }}
+          path: dist/*.pkg.tar.*
+          if-no-files-found: error
+
+  publish:
+    needs: [check, build]
+    if: ${{ always() && needs.check.result == 'success' && needs.check.outputs.has_builds == 'true' }}
+    uses: ./.github/workflows/publish.yml
+    with:
+      download_artifacts: true
+      dry_run: ${{ inputs.dry_run || false }}
+    secrets: inherit
