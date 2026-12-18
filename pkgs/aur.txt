@@ -2,3 +2,20 @@
 mediamtx
 proxmox-backup-client
 alist-bin
+electron13-bin
+electron28-bin
+electron37-bin
+agent-browser-bin
+alcom
+cloudflare-cf
+kache-bin
+linuxqq
+mithka-bin
+pacseek fix-arch
+powershell-bin
+rustgrid-bin
+tauri-cli
+vr-lighthouse-bin
+wgcf-cli-bin
+wvkbd-deskintl
+zj-58

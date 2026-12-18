@@ -66,7 +66,7 @@ class CheckerTests(unittest.TestCase):
                     "PackageBase": "pacseek",
                     "Version": "1.8.7-1",
                     "OutOfDate": None,
-                    "Depends": ["glibc"],
+                    "Depends": ["glibc", "split-sub"],
                     "MakeDepends": ["go"],
                 },
                 "discord-electron-openasar": {
@@ -86,6 +86,11 @@ class CheckerTests(unittest.TestCase):
                     "PackageBase": "electron37-bin",
                     "Version": "37.10.3-1",
                     "Provides": ["electron37=37.10.3"],
+                },
+                "split-sub": {
+                    "Name": "split-sub",
+                    "PackageBase": "pacseek",
+                    "Version": "1.8.7-1",
                 },
             }
             matrix, _ = compute_build_matrix(

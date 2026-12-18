@@ -399,10 +399,15 @@ def check_aur_dependencies(
             not_found.append({"dep": dep, "required_by": sorted(required_by[dep])})
             continue
 
+        chosen_base = str(chosen.get("PackageBase") or chosen["Name"])
+        # split package 的子包依赖同一 pkgbase 产出的另一个子包时，列表本身已覆盖
+        if chosen_base in covered:
+            continue
+
         missing.append(
             {
                 "dep": dep,
-                "recommended": str(chosen.get("PackageBase") or chosen["Name"]),
+                "recommended": chosen_base,
                 "pkg_name": str(chosen["Name"]),
                 "required_by": sorted(required_by[dep]),
             }
