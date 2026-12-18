@@ -108,12 +108,16 @@ jobs:
             done
             PKGDEST="'"$DIST_DIR"'" makepkg -s --noconfirm
           '
+          ls -1 dist/*.pkg.tar.* >/dev/null
+          # upload-artifact@v4 禁止文件名含冒号（如 epoch 2:1.0），打包成 tar 透传原始文件名
+          tar -cf "$PWD/artifact.tar" -C dist .
 
       - name: 上传构建产物
         uses: actions/upload-artifact@v4
         with:
           name: pkg-${{ matrix.arch }}-${{ matrix.pkgbase }}
-          path: dist/*.pkg.tar.*
+          path: artifact.tar
+          compression-level: 0
           if-no-files-found: error
 
   publish:

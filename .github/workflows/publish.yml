@@ -51,7 +51,12 @@ jobs:
 
           ARGS=(--rclone-config "$RCLONE_CFG")
           if [ -d artifacts ]; then
-            ARGS+=(--input-dir artifacts)
+            mkdir -p artifacts-pkgs
+            find artifacts -type f -name '*.tar' -print0 | while IFS= read -r -d '' f; do
+              tar -xf "$f" -C artifacts-pkgs
+              rm -f "$f"
+            done
+            ARGS+=(--input-dir artifacts-pkgs)
           fi
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             ARGS+=(--dry-run)

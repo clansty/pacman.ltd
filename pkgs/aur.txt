@@ -19,3 +19,11 @@ vr-lighthouse-bin
 wgcf-cli-bin
 wvkbd-deskintl
 zj-58
+deepseek-harness-bin
+esp-idf
+linuxqq-wayland-fix-git
+my-yesplaymusic-bin
+solidcraft-bin
+todesk-bin
+visual-studio-code-bin
+wechat-universal-bwrap
