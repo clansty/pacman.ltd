@@ -323,6 +323,89 @@ code {
   text-align: right;
 }
 
+.pkg-table th.sortable {
+  padding: 0;
+}
+
+.sort-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.pkg-table th:last-child .sort-btn {
+  justify-content: flex-end;
+}
+
+.sort-btn:hover {
+  color: #0F766E;
+}
+
+.sort-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
+.sort-icon {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.sort-icon::before,
+.sort-icon::after {
+  content: "";
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  transition: border-color 0.15s;
+}
+
+.sort-icon::before {
+  border-bottom: 4px solid rgba(48, 49, 51, 0.25);
+}
+
+.sort-icon::after {
+  border-top: 4px solid rgba(48, 49, 51, 0.25);
+}
+
+.sort-btn:hover .sort-icon::before {
+  border-bottom-color: rgba(15, 118, 110, 0.55);
+}
+
+.sort-btn:hover .sort-icon::after {
+  border-top-color: rgba(15, 118, 110, 0.55);
+}
+
+.pkg-table th[aria-sort="ascending"] .sort-icon::before,
+.pkg-table th[aria-sort="ascending"] .sort-btn:hover .sort-icon::before {
+  border-bottom-color: #0F766E;
+}
+
+.pkg-table th[aria-sort="ascending"] .sort-icon::after {
+  border-top-color: rgba(48, 49, 51, 0.14);
+}
+
+.pkg-table th[aria-sort="descending"] .sort-icon::before {
+  border-bottom-color: rgba(48, 49, 51, 0.14);
+}
+
+.pkg-table th[aria-sort="descending"] .sort-icon::after,
+.pkg-table th[aria-sort="descending"] .sort-btn:hover .sort-icon::after {
+  border-top-color: #0F766E;
+}
+
 .pkg-table tbody tr {
   cursor: pointer;
   transition: background-color 0.15s;

@@ -76,9 +76,17 @@
             <table class="pkg-table">
               <thead>
                 <tr>
-                  <th data-i18n="colName">名称</th>
+                  <th class="sortable" data-sort="name" aria-sort="ascending">
+                    <button type="button" class="sort-btn" data-sort="name">
+                      <span data-i18n="colName">名称</span><span class="sort-icon" aria-hidden="true"></span>
+                    </button>
+                  </th>
                   <th data-i18n="colVersion">版本</th>
-                  <th data-i18n="colBuildTime">构建时间</th>
+                  <th class="sortable" data-sort="buildTime" aria-sort="none">
+                    <button type="button" class="sort-btn" data-sort="buildTime">
+                      <span data-i18n="colBuildTime">构建时间</span><span class="sort-icon" aria-hidden="true"></span>
+                    </button>
+                  </th>
                 </tr>
               </thead>
               <tbody id="pkg-tbody"></tbody>

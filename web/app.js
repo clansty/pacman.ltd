@@ -74,10 +74,13 @@ const I18N = {
   },
 };
 
+const SORT_STORAGE_KEY = 'pacman_ltd_sort';
+
 const state = {
   lang: detectInitialLang(),
   arch: 'x86_64',
   query: '',
+  sort: detectInitialSort(),
   selectedPkg: null,
   buildInfo: null,
 };
@@ -92,6 +95,7 @@ const els = {
   searchInput: document.getElementById('search-input'),
   statusMessage: document.getElementById('status-message'),
   tableWrap: document.getElementById('table-wrap'),
+  tableHead: document.querySelector('.pkg-table thead'),
   tbody: document.getElementById('pkg-tbody'),
   detailPanel: document.getElementById('package-detail'),
   detailBody: document.getElementById('detail-body'),
@@ -106,6 +110,64 @@ function detectInitialLang() {
     // 忽略隐私模式下 localStorage 读取异常
   }
   return navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+}
+
+function detectInitialSort() {
+  try {
+    const saved = localStorage.getItem(SORT_STORAGE_KEY);
+    if (saved) {
+      const [field, order] = saved.split(':');
+      if ((field === 'name' || field === 'buildTime') && (order === 'asc' || order === 'desc')) {
+        return { field, order };
+      }
+    }
+  } catch {
+    // 忽略隐私模式下 localStorage 读取异常
+  }
+  return { field: 'name', order: 'asc' };
+}
+
+function saveSort(sort) {
+  try {
+    localStorage.setItem(SORT_STORAGE_KEY, `${sort.field}:${sort.order}`);
+  } catch {
+    // 忽略写入失败
+  }
+}
+
+function compareNames(a, b) {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
+function comparePackages(a, b, sort) {
+  if (sort.field === 'buildTime') {
+    const ta = Date.parse(a.buildTime || '');
+    const tb = Date.parse(b.buildTime || '');
+    const aInvalid = Number.isNaN(ta);
+    const bInvalid = Number.isNaN(tb);
+    // 缺失或非法构建时间无论升序降序都排在末尾
+    if (aInvalid !== bInvalid) return aInvalid ? 1 : -1;
+    if (!aInvalid && ta !== tb) {
+      return sort.order === 'desc' ? tb - ta : ta - tb;
+    }
+    return compareNames(a.name, b.name);
+  }
+  const cmp = compareNames(a.name, b.name);
+  return sort.order === 'desc' ? -cmp : cmp;
+}
+
+function updateSortHeaders() {
+  document.querySelectorAll('.pkg-table th.sortable').forEach((th) => {
+    const active = th.dataset.sort === state.sort.field;
+    th.classList.toggle('sort-active', active);
+    if (!active) {
+      th.setAttribute('aria-sort', 'none');
+    } else {
+      th.setAttribute('aria-sort', state.sort.order === 'asc' ? 'ascending' : 'descending');
+    }
+  });
 }
 
 function escapeHtml(value) {
@@ -169,6 +231,7 @@ function applyLanguage() {
 
 function renderPackageList() {
   const t = I18N[state.lang];
+  updateSortHeaders();
   if (!state.buildInfo) return;
 
   els.lastUpdated.textContent = `${t.lastUpdated}${formatDate(state.buildInfo.buildTime)}`;
@@ -206,8 +269,10 @@ function renderPackageList() {
   els.statusMessage.hidden = true;
   els.tableWrap.hidden = false;
 
+  const sorted = [...filtered].sort((a, b) => comparePackages(a, b, state.sort));
+
   const activeName = state.selectedPkg?.arch === state.arch ? state.selectedPkg.name : null;
-  els.tbody.innerHTML = filtered
+  els.tbody.innerHTML = sorted
     .map((pkg) => {
       const cls = pkg.name === activeName ? ' class="active-row"' : '';
       return `<tr${cls} data-pkg="${escapeHtml(pkg.name)}">
@@ -353,6 +418,20 @@ els.searchInput.addEventListener('input', () => {
   renderPackageList();
 });
 
+els.tableHead.addEventListener('click', (event) => {
+  const btn = event.target.closest('.sort-btn[data-sort]');
+  if (!btn) return;
+  const field = btn.dataset.sort;
+  if (field !== 'name' && field !== 'buildTime') return;
+  if (state.sort.field === field) {
+    state.sort = { field, order: state.sort.order === 'asc' ? 'desc' : 'asc' };
+  } else {
+    state.sort = { field, order: field === 'buildTime' ? 'desc' : 'asc' };
+  }
+  saveSort(state.sort);
+  renderPackageList();
+});
+
 els.tbody.addEventListener('click', (event) => {
   const row = event.target.closest('tr[data-pkg]');
   if (!row) return;
@@ -390,6 +469,7 @@ window.addEventListener('hashchange', syncFromHash);
 window.addEventListener('resize', updateArchShadow);
 
 applyLanguage();
+updateSortHeaders();
 syncFromHash();
 
 loadBuildInfo()
