@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "pacman-ltd-ingest",
+  "account_id": "39a7ded207d46b8e258ee9ee2edee52a",
   "main": "src/index.ts",
   "compatibility_date": "2026-04-01",
   "workers_dev": false,
