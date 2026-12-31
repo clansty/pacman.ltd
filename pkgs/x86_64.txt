@@ -51,11 +51,8 @@ lib32-libvdpau
 lib32-mpg123
 lib32-sdl2
 deskfleet-bin
-clash-party-bin
 noctalia-qs-legacy-v4
 postman-bin
 noctalia-legacy-v4
 google-chrome
 chromedriver
-linuxqq-nt-bwrap
-linuxqq-wayland-fix
