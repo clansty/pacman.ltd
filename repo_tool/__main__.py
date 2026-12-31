@@ -14,10 +14,13 @@ from .checker import (
     load_pkg_targets,
 )
 from .config import load_config
+from .external import fetch_github_run_packages, load_external_publishers
 from .pkginfo import parse_db_tar
 from .publisher import add_pkg, publish, reconcile
 from .rclone import RcloneClient
 from .signing import GpgSigner
+import shutil
+import tempfile
 
 
 def _make_signer(cfg) -> GpgSigner | None:
@@ -67,12 +70,45 @@ def _cmd_publish(args: argparse.Namespace) -> int:
     rclone = RcloneClient(config_path=rclone_cfg, dry_run=args.dry_run)
     input_dir = Path(args.input_dir) if args.input_dir else None
 
-    signer_ctx = _make_signer(cfg)
-    if signer_ctx is not None:
-        with signer_ctx as signer:
-            publish(cfg, rclone, signer, input_dir=input_dir)
+    ext_issuer = args.external_issuer.strip()
+    ext_run_id = args.external_run_id.strip()
+    if bool(ext_issuer) != bool(ext_run_id):
+        raise SystemExit("--external-issuer 与 --external-run-id 必须同时指定")
+
+    def _run_publish(effective_input_dir: Path | None) -> None:
+        signer_ctx = _make_signer(cfg)
+        if signer_ctx is not None:
+            with signer_ctx as signer:
+                publish(cfg, rclone, signer, input_dir=effective_input_dir)
+        else:
+            publish(cfg, rclone, None, input_dir=effective_input_dir)
+
+    if ext_issuer:
+        publishers_file = cfg.base_dir / "external-publishers.json"
+        publishers = load_external_publishers(publishers_file)
+        if ext_issuer not in publishers:
+            raise ValueError(f"未知的外部发布者 issuer: {ext_issuer!r}")
+        pub = publishers[ext_issuer]
+        github_token = os.environ.get("GITHUB_TOKEN") or None
+
+        with tempfile.TemporaryDirectory(prefix="pacman-ext-input-") as tmp_str:
+            merged_dir = Path(tmp_str)
+            # 先从外部 run 拉取并强校验，校验失败会在进入 publish/签名 前直接中止
+            fetched = fetch_github_run_packages(
+                pub=pub,
+                run_id=ext_run_id,
+                dest_dir=merged_dir,
+                repo_arches=cfg.arches,
+                github_token=github_token,
+            )
+            print(f"外部来源 {ext_issuer} run={ext_run_id} 校验通过，共 {len(fetched)} 个包")
+            if input_dir is not None and input_dir.exists():
+                for path in sorted(input_dir.rglob("*")):
+                    if path.is_file():
+                        shutil.copy2(path, merged_dir / path.name)
+            _run_publish(merged_dir)
     else:
-        publish(cfg, rclone, None, input_dir=input_dir)
+        _run_publish(input_dir)
     return 0
 
 
@@ -163,6 +199,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_pub = sub.add_parser("publish", help="消费 artifact 与 _incoming/ 队列并发布仓库")
     p_pub.add_argument("--input-dir", default="", help="CI 构建产物所在目录")
+    p_pub.add_argument("--external-issuer", default="", help="外部发布者 ID（对应 external-publishers.json）")
+    p_pub.add_argument("--external-run-id", default="", help="外部 GitHub Actions run ID")
     p_pub.add_argument("--rclone-config", default="", help="指定 rclone.conf 路径")
     p_pub.add_argument("--dry-run", action="store_true", help="只读检测与打印操作，不写远端")
     p_pub.set_defaults(func=_cmd_publish)

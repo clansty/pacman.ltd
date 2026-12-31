@@ -17,6 +17,9 @@ class PkgInfo:
     pkgver: str
     arch: str
     filename: str = ""
+    provides: tuple[str, ...] = ()
+    conflicts: tuple[str, ...] = ()
+    replaces: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -44,8 +47,17 @@ def is_pkg_filename(name: str) -> bool:
     return ".pkg.tar" in name
 
 
+def strip_dep_version(entry: str) -> str:
+    """剥离依赖/provides/replaces 条目中的版本约束，只保留包名。"""
+    for sep in (">=", "<=", "=", ">", "<"):
+        if sep in entry:
+            entry = entry.split(sep, 1)[0]
+    return entry.strip()
+
+
 def _parse_pkginfo_text(text: str, filename: str = "") -> PkgInfo:
     single: dict[str, str] = {}
+    multi: dict[str, list[str]] = {}
     for raw_line in text.splitlines():
         line = raw_line.strip()
         if not line or line.startswith("#"):
@@ -53,8 +65,10 @@ def _parse_pkginfo_text(text: str, filename: str = "") -> PkgInfo:
         if " = " not in line:
             continue
         key, value = line.split(" = ", 1)
+        cleaned = value.strip()
         if key not in single:
-            single[key] = value.strip()
+            single[key] = cleaned
+        multi.setdefault(key, []).append(cleaned)
 
     pkgname = single.get("pkgname", "")
     pkgver = single.get("pkgver", "")
@@ -63,12 +77,17 @@ def _parse_pkginfo_text(text: str, filename: str = "") -> PkgInfo:
         raise ValueError(f"包 {filename or '<unknown>'} 的 .PKGINFO 缺少必要字段")
 
     pkgbase = single.get("pkgbase") or pkgname
+    # pacman .PKGINFO 中 conflict 为单数键，同时兼容 conflicts 以防手写或旧格式差异
+    conflicts = tuple(multi.get("conflict", []) + multi.get("conflicts", []))
     return PkgInfo(
         pkgname=pkgname,
         pkgbase=pkgbase,
         pkgver=pkgver,
         arch=arch,
         filename=filename,
+        provides=tuple(multi.get("provides", [])),
+        conflicts=conflicts,
+        replaces=tuple(multi.get("replaces", [])),
     )
 
 

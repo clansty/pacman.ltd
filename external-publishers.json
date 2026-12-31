@@ -1,0 +1,36 @@
+{
+  "publishers": {
+    "icalingua-plus-plus": {
+      "github_repo": "Icalingua-plus-plus/Icalingua-plus-plus",
+      "allowed_refs": [
+        "refs/tags/v*",
+        "refs/heads/develop",
+        "refs/heads/main"
+      ],
+      "allowed_workflows": [
+        ".github/workflows/main.yml"
+      ],
+      "allowed_pkgs": [
+        "icalingua++",
+        "icalingua++-beta"
+      ],
+      "allowed_arches": [
+        "x86_64",
+        "aarch64"
+      ],
+      "allowed_provides": [
+        "electron-qq",
+        "icalingua",
+        "icalingua++"
+      ],
+      "allowed_replaces": [
+        "electron-qq",
+        "icalingua-plus-plus"
+      ],
+      "artifact_patterns": [
+        "*-x86_64.pkg.tar.zst",
+        "*-aarch64.pkg.tar.zst"
+      ]
+    }
+  }
+}

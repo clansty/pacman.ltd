@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
-from repo_tool.pkginfo import _py_vercmp, parse_db_tar, parse_files_tar, read_pkginfo
+from repo_tool.pkginfo import _py_vercmp, parse_db_tar, parse_files_tar, read_pkginfo, strip_dep_version
 from tests.helpers import make_fake_pkg
 
 
@@ -19,12 +19,21 @@ class PkgInfoTests(unittest.TestCase):
                 pkgbase="demo",
                 pkgver="1.2.3-1",
                 arch="x86_64",
+                provides=("demo=1.2.3", "demo-bin"),
+                conflicts=("demo-git",),
+                replaces=("old-demo",),
             )
             info = read_pkginfo(pkg)
             self.assertEqual(info.pkgname, "demo-cli")
             self.assertEqual(info.pkgbase, "demo")
             self.assertEqual(info.pkgver, "1.2.3-1")
             self.assertEqual(info.arch, "x86_64")
+            self.assertEqual(info.provides, ("demo=1.2.3", "demo-bin"))
+            self.assertEqual(info.conflicts, ("demo-git",))
+            self.assertEqual(info.replaces, ("old-demo",))
+            self.assertEqual(strip_dep_version("demo>=1.2"), "demo")
+            self.assertEqual(strip_dep_version("demo=1.2.3-1"), "demo")
+            self.assertEqual(strip_dep_version(" demo-bin "), "demo-bin")
 
     def test_py_vercmp_matches_system_vercmp(self) -> None:
         sys_vercmp = shutil.which("vercmp")

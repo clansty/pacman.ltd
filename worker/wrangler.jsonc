@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "pacman-ltd-ingest",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-04-01",
+  "workers_dev": false,
+  "observability": {
+    "enabled": true
+  },
+  "routes": [
+    {
+      "pattern": "ingest.pacman.ltd",
+      "custom_domain": true
+    }
+  ],
+  "vars": {
+    "TARGET_REPO": "clansty/pacman.ltd",
+    "TARGET_WORKFLOW": "publish.yml",
+    "TARGET_REF": "main",
+    "PUBLISHERS_CONFIG_URL": "https://raw.githubusercontent.com/clansty/pacman.ltd/main/external-publishers.json",
+    "OIDC_AUDIENCE": "https://ingest.pacman.ltd",
+    "OIDC_ISSUER": "https://token.actions.githubusercontent.com"
+  }
+}

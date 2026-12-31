@@ -21,6 +21,9 @@ def make_fake_pkg(
     pkgbase: str | None = None,
     files: dict[str, bytes] | None = None,
     pkgdesc: str = "Test package",
+    provides: tuple[str, ...] = (),
+    conflicts: tuple[str, ...] = (),
+    replaces: tuple[str, ...] = (),
 ) -> Path:
     """生成可被真实 repo-add 解析的 .pkg.tar.zst 假包。"""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -30,6 +33,14 @@ def make_fake_pkg(
 
     payload_files = files or {f"usr/bin/{pkgname}": f"#!/bin/sh\necho {pkgname} {pkgver}\n".encode()}
     total_size = sum(len(v) for v in payload_files.values())
+
+    extra_lines = []
+    for item in provides:
+        extra_lines.append(f"provides = {item}\n")
+    for item in conflicts:
+        extra_lines.append(f"conflict = {item}\n")
+    for item in replaces:
+        extra_lines.append(f"replaces = {item}\n")
 
     pkginfo = (
         f"pkgname = {pkgname}\n"
@@ -41,6 +52,7 @@ def make_fake_pkg(
         f"packager = Test <test@example.com>\n"
         f"size = {total_size}\n"
         f"arch = {arch}\n"
+        + "".join(extra_lines)
     ).encode("utf-8")
 
     tar_buf = io.BytesIO()

@@ -6,3 +6,6 @@ dist/
 *.pkg.tar.*
 *.sig
 .pytest_cache/
+worker/node_modules/
+worker/.wrangler/
+worker/.dev.vars
