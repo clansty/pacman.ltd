@@ -127,6 +127,13 @@ class ExternalPublisherTests(unittest.TestCase):
         self.assertIn("icalingua++-beta", ic.allowed_pkgs)
         self.assertNotIn("armv7l", ic.allowed_arches)
 
+        self.assertIn("hikaria", pubs)
+        hk = pubs["hikaria"]
+        self.assertEqual(hk.github_repo, "7yunluo/Hikaria")
+        self.assertEqual(hk.allowed_replaces, ())
+        self.assertEqual(hk.allowed_pkgs, ("hikaria-desktop", "hikaria-desktop-nightly"))
+        self.assertEqual(hk.artifact_patterns, ("Hikaria-ArchLinux-*",))
+
     def test_validate_external_pkg_rules(self) -> None:
         pub = self._sample_pub()
         repo_arches = ("x86_64", "aarch64")

@@ -31,6 +31,32 @@
         "*-x86_64.pkg.tar.zst",
         "*-aarch64.pkg.tar.zst"
       ]
+    },
+    "hikaria": {
+      "github_repo": "7yunluo/Hikaria",
+      "allowed_refs": [
+        "refs/tags/v*",
+        "refs/heads/main"
+      ],
+      "allowed_workflows": [
+        ".github/workflows/build-linux.yml",
+        ".github/workflows/release.yml"
+      ],
+      "allowed_pkgs": [
+        "hikaria-desktop",
+        "hikaria-desktop-nightly"
+      ],
+      "allowed_arches": [
+        "x86_64",
+        "aarch64"
+      ],
+      "allowed_provides": [
+        "hikaria-desktop"
+      ],
+      "allowed_replaces": [],
+      "artifact_patterns": [
+        "Hikaria-ArchLinux-*"
+      ]
     }
   }
 }
